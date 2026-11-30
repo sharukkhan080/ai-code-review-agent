@@ -1,0 +1,16 @@
+diff --git a/src/money.ts b/src/money.ts
+index 0e1f2a3..4b5c6d7 100644
+--- a/src/money.ts
++++ b/src/money.ts
+@@ -1,5 +1,10 @@
+-export function formatPrice(cents: number): string {
+-  return '$' + (cents / 100).toFixed(2);
++const formatter = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
++
++/** Formats an amount in cents as US dollars, e.g. 1999 -> "$19.99". */
++export function formatPrice(cents: number): string {
++  if (!Number.isInteger(cents)) {
++    throw new RangeError(`Expected whole cents, got ${cents}`);
++  }
++  return formatter.format(cents / 100);
+ }

@@ -1,0 +1,34 @@
+diff --git a/src/orders/repository.ts b/src/orders/repository.ts
+index 3f1c2aa..8b0d4e1 100644
+--- a/src/orders/repository.ts
++++ b/src/orders/repository.ts
+@@ -1,12 +1,27 @@
+ import { db } from '../db.js';
++import { sendReceipt } from '../mail.js';
+ 
+ export interface Order {
+   id: number;
+   customerId: number;
+   total: number;
+ }
+ 
+-export async function findOrder(id: number): Promise<Order | null> {
+-  const rows = await db.query('SELECT * FROM orders WHERE id = $1', [id]);
++const MAIL_API_KEY = "demo-key-not-a-real-secret";
++
++export async function findOrders(customer: string, status: string): Promise<Order[]> {
++  const rows = await db.query(`SELECT * FROM orders WHERE customer = '${customer}' AND status = '${status}'`);
++  return rows;
++}
++
++export async function findOrder(id: number): Promise<Order | null> {
++  const rows = await db.query('SELECT * FROM orders WHERE id = $1', [id]);
+   return rows[0] ?? null;
+ }
++
++export async function completeOrder(order: Order): Promise<void> {
++  await db.query('UPDATE orders SET status = $1 WHERE id = $2', ['complete', order.id]);
++  try {
++    await sendReceipt(order.customerId, MAIL_API_KEY);
++  } catch (e) {}
++}

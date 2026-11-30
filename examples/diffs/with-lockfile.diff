@@ -1,0 +1,27 @@
+diff --git a/package-lock.json b/package-lock.json
+index 1111111..2222222 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -10,3 +10,3 @@
+     "node_modules/left-pad": {
+-      "version": "1.2.0",
++      "version": "1.3.0",
+     }
+diff --git a/dist/app.min.js b/dist/app.min.js
+index 3333333..4444444 100644
+--- a/dist/app.min.js
++++ b/dist/app.min.js
+@@ -1 +1 @@
+-function a(){return 1}
++function a(){return eval("1")}
+diff --git a/src/session.ts b/src/session.ts
+index 5555555..6666666 100644
+--- a/src/session.ts
++++ b/src/session.ts
+@@ -1,3 +1,6 @@
+ export function newSessionId(): string {
+-  return crypto.randomUUID();
++  const sessionToken = Math.random().toString(36).slice(2);
++  console.log('new session', sessionToken);
++  return sessionToken;
+ }

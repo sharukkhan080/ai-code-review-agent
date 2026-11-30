@@ -1,0 +1,73 @@
+# Example: run the reviewer on pull requests in another repository.
+#
+# 1. "review" runs on every pull request with read-only permissions. It writes the
+#    plan to the job summary and uploads it as an artifact. Nothing is posted.
+# 2. "publish" runs only when a person starts it with the run ID of a review run.
+#    It posts exactly the plan that run produced (the one shown in its summary), and
+#    it uses the "ai-review" environment: add required reviewers to it under
+#    Settings > Environments so someone approves before anything is posted.
+#    The reviewer refuses to post if the pull request has new commits since.
+#
+# Secrets: ANTHROPIC_API_KEY. GITHUB_TOKEN is provided by Actions.
+name: AI review
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: ID of the "AI review" run whose plan should be posted
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Build the reviewer
+        run: |
+          git clone --depth 1 https://github.com/sharukkhan080/ai-code-review-agent.git reviewer
+          cd reviewer && npm ci && npm run build
+      - name: Review (dry run)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node reviewer/dist/cli.js review \
+            --pr "${{ github.repository }}#${{ github.event.pull_request.number }}" \
+            --out review-plan.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: review-plan
+          path: review-plan.json
+
+  publish:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    environment: ai-review # required reviewers approve here, before this job starts
+    permissions:
+      actions: read # to download the plan from the review run
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Build the reviewer
+        run: |
+          git clone --depth 1 https://github.com/sharukkhan080/ai-code-review-agent.git reviewer
+          cd reviewer && npm ci && npm run build
+      - uses: actions/download-artifact@v4
+        with:
+          name: review-plan
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Approve and publish the reviewed plan
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node reviewer/dist/cli.js approve --plan review-plan.json --by "${{ github.actor }}" --yes
+          node reviewer/dist/cli.js publish --plan review-plan.json
