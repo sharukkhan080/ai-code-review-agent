@@ -46,6 +46,17 @@ describe('reviewJsonSchema', () => {
     expect(schema.properties.findings.items.required).toContain('line');
     expect(schema).not.toHaveProperty('$schema');
   });
+
+  it('leaves out numeric bounds the API rejects, while Zod still enforces them', () => {
+    const text = JSON.stringify(reviewJsonSchema());
+    for (const keyword of ['exclusiveMinimum', 'exclusiveMaximum', 'minimum', 'maximum']) {
+      expect(text).not.toContain(`"${keyword}"`);
+    }
+    const files = parseDiff(example('sql-injection'));
+    expect(() => validateReview({ summary: 's', findings: [finding({ line: 0 })] }, files)).toThrow(
+      InvalidReviewError,
+    );
+  });
 });
 
 describe('validateReview', () => {

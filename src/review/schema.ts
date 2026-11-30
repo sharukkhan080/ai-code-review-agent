@@ -36,9 +36,25 @@ export const reviewSchema = z.strictObject({
 export type Finding = z.infer<typeof findingSchema>;
 export type ModelReview = z.infer<typeof reviewSchema>;
 
+/**
+ * Keywords structured outputs does not accept. They are removed from the schema
+ * sent to the API only; Zod still enforces them on the response (validate.ts).
+ */
+const UNSUPPORTED = new Set(['exclusiveMinimum', 'exclusiveMaximum', 'minimum', 'maximum']);
+
+function strip(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(strip);
+  if (node === null || typeof node !== 'object') return node;
+  return Object.fromEntries(
+    Object.entries(node)
+      .filter(([key]) => !UNSUPPORTED.has(key))
+      .map(([key, value]) => [key, strip(value)]),
+  );
+}
+
 /** JSON schema for `output_config.format` (strict objects: additionalProperties false). */
 export function reviewJsonSchema(): Record<string, unknown> {
-  const schema = z.toJSONSchema(reviewSchema, { target: 'draft-2020-12' }) as Record<
+  const schema = strip(z.toJSONSchema(reviewSchema, { target: 'draft-2020-12' })) as Record<
     string,
     unknown
   >;
